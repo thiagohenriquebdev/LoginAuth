@@ -1,20 +1,25 @@
 package com.loginAuth.domain.model;
 
 
-import com.loginAuth.domain.enums.Grupo;
+import com.loginAuth.domain.exception.DomainException;
 
 public class Usuario {
 
 	private UsuarioId id;
 	private String nome;
 	private String password;
-	private Grupo grupo;
 
-	public Usuario(UsuarioId id, String nome, String password, Grupo grupo) {
+	public Usuario() {
+	}
+	
+	public Usuario(UsuarioId id, String nome, String password) {
 		this.id = id;
 		this.nome = nome;
 		this.password = password;
-		this.grupo = grupo;
+	}
+	
+	public Usuario( String nome, String password) {
+		this(new UsuarioId(), nome, password);
 	}
 
 	public UsuarioId getId() {
@@ -40,12 +45,13 @@ public class Usuario {
 	public void setPassword(String password) {
 		this.password = password;
 	}
-
-	public Grupo getGrupo() {
-		return grupo;
+	
+	public void validarCadastro(String nome , String password) {
+		if (nome == null || nome.isBlank()) throw new DomainException("Email ou Login Formato Invalido");
+		if (password == null || password.isBlank()) throw new DomainException("Senha no formato Invalido");
+		
+		this.nome=nome;
+		this.password=password;
 	}
-
-	public void setGrupo(Grupo grupo) {
-		this.grupo = grupo;
-	}
+	
 }
