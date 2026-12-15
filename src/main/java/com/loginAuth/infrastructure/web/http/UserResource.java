@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.loginAuth.infrastructure.entity.User;
 
 @RestController
-@RequestMapping ()
+@RequestMapping (value = "/home")
 public class UserResource {
 	
 	@GetMapping
@@ -19,7 +19,7 @@ public class UserResource {
 	
 
 	@GetMapping ("/developer")
-	@PreAuthorize("hasGrupo('DEVELOPER')")
+	@PreAuthorize("hasRole('DEVELOPER')")
 	public String developerEndpoints() {
 		return "Ola Developer";
 	}

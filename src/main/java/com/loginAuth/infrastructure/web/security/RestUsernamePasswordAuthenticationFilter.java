@@ -24,12 +24,14 @@ public class RestUsernamePasswordAuthenticationFilter extends UsernamePasswordAu
 	
 	
 	public RestUsernamePasswordAuthenticationFilter(AuthenticationConfiguration authenticationConfiguration,
-			ObjectMapper objectMapper) {
+			ObjectMapper objectMapper, LoginFailureHandler loginFailureHandler) {
+		
 		super(authenticationConfiguration.getAuthenticationManager());
 		this.objectMapper = objectMapper;
 		setFilterProcessesUrl("/auth/login");
 		setAuthenticationSuccessHandler((request,response,authentication)  ->  	
 		response.setStatus(HttpServletResponse.SC_OK));
+		setAuthenticationFailureHandler(loginFailureHandler);
 	}
 
 	@Override

@@ -43,6 +43,7 @@ public class User implements UserDetails {
 		this.id = id;
 		this.username = username;
 		this.password = password;
+		this.grupo=grupo;
 	}
 
 	public UUID getId() {
@@ -80,8 +81,10 @@ public class User implements UserDetails {
 	@Override
 	public Collection<? extends GrantedAuthority> getAuthorities() {
 
-		return List.of(new SimpleGrantedAuthority(grupo.name()));
+		return List.of(new SimpleGrantedAuthority("ROLE_" + grupo.name()));
 	}
+	
+	
 	
 	
 
