@@ -1,9 +1,12 @@
 package com.loginAuth.infrastructure.web.security;
 
+import java.util.UUID;
+
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -14,8 +17,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import com.loginAuth.domain.enums.Grupo;
-import com.loginAuth.infrastructure.entity.User;
-import com.loginAuth.infrastructure.repository.UsuarioRepository;
+import com.loginAuth.infrastructure.entity.UserEntity;
+import com.loginAuth.infrastructure.repository.UsuarioJpaRepository;
 
 @EnableWebSecurity
 @Configuration
@@ -31,7 +34,9 @@ public class SecurityConfig {
 
 				.securityContext(context -> context.requireExplicitSave(false))
 
-				.authorizeHttpRequests(auth -> auth.requestMatchers("/auth/login", "/error").permitAll() // url filtro
+				.authorizeHttpRequests(auth -> auth
+						.requestMatchers("/auth/login" , "/error").permitAll()
+						.requestMatchers(HttpMethod.POST,"/home/usuarios" , "/error").permitAll() // url filtro
 						.anyRequest().authenticated())
 				.addFilterAt(restUsernamePasswordAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
@@ -44,11 +49,13 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	CommandLineRunner initDatabase(UsuarioRepository repository, PasswordEncoder passwordEncoder) {
+	CommandLineRunner initDatabase(UsuarioJpaRepository repository, PasswordEncoder passwordEncoder) {
 		return String -> {
 			if (repository.count() == 0) {
-				User developer = new User();
-
+				UserEntity developer = new UserEntity();
+				
+				
+				developer.setId(UUID.randomUUID());
 				developer.setUsername("thiago");
 				developer.setPassword(passwordEncoder.encode("teste"));
 				developer.setGrupo(Grupo.DEVELOPER);

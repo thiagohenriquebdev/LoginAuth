@@ -5,23 +5,23 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import com.loginAuth.infrastructure.repository.UsuarioRepository;
+import com.loginAuth.infrastructure.repository.UsuarioJpaRepository;
 
 @Service
 public class JpaUserDatailsService implements UserDetailsService{
 
-	private final UsuarioRepository usuarioRepository;
+	private final UsuarioJpaRepository usuarioJpaRepository;
 	
-	public JpaUserDatailsService(UsuarioRepository usuarioRepository) {
-		super();
-		this.usuarioRepository = usuarioRepository;
+	public JpaUserDatailsService(UsuarioJpaRepository usuarioJpaRepository) {
+		
+		this.usuarioJpaRepository = usuarioJpaRepository;
 	}
 
 
 
 	@Override
 	public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-		return usuarioRepository.findByUsername(username)
+		return usuarioJpaRepository.findByUsername(username)
 				.orElseThrow(() -> new UsernameNotFoundException(username));
 	}
 
