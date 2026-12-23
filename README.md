@@ -21,10 +21,15 @@ O projeto é construído em **duas fases**:
 ## ✅ O que já funciona
 
 - **Login em JSON** em `POST /auth/login`, com um filtro próprio (`RestUsernamePasswordAuthenticationFilter`) que substitui o formulário padrão do Spring Security.
-- **Usuários no MySQL:** a entidade `User` implementa `UserDetails`, e o `UserDetailsService` busca o usuário por `username` com Spring Data JPA.
+- **Cadastro de usuário** em `POST /home/usuarios` (rota pública): impede `username` repetido, salva a senha com hash BCrypt e responde `201 Created` só com `id` e `nome`, sem devolver a senha.
+- **Busca de usuário por id** em `GET /home/buscar/{id}`.
+- **Bean Validation no cadastro:** `username` e `password` obrigatórios, e senha com no mínimo 6 caracteres.
+- **Erro de login em JSON:** usuário ou senha incorretos devolvem `401 Unauthorized` com uma mensagem única, sem revelar qual dos dois está errado.
+- **Camadas inspiradas em DDD:** o `User` do domínio é separado da `UserEntity` (JPA), com casos de uso, mapper e interface de repositório no domínio.
+- **Usuários no MySQL:** a entidade `UserEntity` implementa `UserDetails`, e o `UserDetailsService` busca o usuário por `username` com Spring Data JPA.
 - **Senha com BCrypt:** o `AuthenticationManager` compara a senha enviada com o hash salvo no banco.
 - **Grupos de acesso:** o enum `Grupo` (`ADM`, `DEVELOPER`) vira a autoridade do usuário (`GrantedAuthority`).
-- **Rotas protegidas:** só `/auth/login` é pública. As outras exigem login, e o `@EnableMethodSecurity` permite restringir rotas por grupo com `@PreAuthorize`.
+- **Rotas protegidas:** só o login e o cadastro são públicos. As outras exigem login, e o `@EnableMethodSecurity` permite restringir rotas por grupo com `@PreAuthorize`.
 - **Usuário inicial:** um `CommandLineRunner` cria um usuário de desenvolvimento quando o banco está vazio.
 
 ---
@@ -47,8 +52,29 @@ O projeto é construído em **duas fases**:
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
 | `POST` | `/auth/login` | Público | Login com `username` e `password` em JSON |
-| `GET` | `/` | Logado | Mensagem de boas-vindas com o id do usuário |
-| `GET` | `/developer` | Grupo `DEVELOPER` | Rota de exemplo restrita por grupo |
+| `POST` | `/home/usuarios` | Público | Cadastra um usuário (`201 Created`) |
+| `GET` | `/home/buscar/{id}` | Logado | Busca um usuário pelo id |
+| `GET` | `/home` | Logado | Mensagem de boas-vindas com o id do usuário |
+| `GET` | `/home/developer` | Grupo `DEVELOPER` | Rota de exemplo restrita por grupo |
+
+**Exemplo de cadastro:**
+
+```json
+POST /home/usuarios
+{
+  "username": "maria",
+  "password": "senha123"
+}
+```
+
+Resposta → `201 Created`
+
+```json
+{
+  "id": "3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90",
+  "nome": "maria"
+}
+```
 
 **Exemplo de login:**
 
@@ -60,23 +86,41 @@ POST /auth/login
 }
 ```
 
+Com usuário ou senha incorretos → `401 Unauthorized`
+
+```json
+{
+  "status": 401,
+  "mensagem": "Usuario ou senha incorretos"
+}
+```
+
 ---
 
 ## 🧱 Estrutura
 
 ```
 src/main/java/com/loginAuth
-├── domain
+├── domain                  # Regras e contratos, sem Spring e sem JPA
+│   ├── model               # User, UserId
 │   ├── enums               # Grupo (ADM, DEVELOPER)
-│   └── exception           # DomainException
-└── infrastructure
-    ├── entity              # User (implementa UserDetails)
-    ├── repository          # UsuarioRepository (Spring Data JPA)
+│   ├── exception           # DomainException
+│   └── repository          # UserRepository (interface)
+├── application             # Casos de uso
+│   ├── usecases            # CadastrarUsuario, BuscarPorId
+│   ├── dto                 # UserRequest, UserResponse
+│   ├── security            # PasswordHasher (interface)
+│   └── exception           # ApplicationException
+└── infrastructure          # Detalhes técnicos
+    ├── entity              # UserEntity (JPA, implementa UserDetails)
+    ├── mapper              # UserMapper (domínio ↔ entidade)
+    ├── repository          # UserRepositoryEmpl e UsuarioJpaRepository (Spring Data JPA)
     ├── exception           # InfrastructureException
     └── web
         ├── http            # UserResource
         ├── exception       # GlobalExceptionHandle
-        └── security        # SecurityConfig, filtro de login em JSON, UserDetailsService
+        └── security        # SecurityConfig, filtro de login em JSON, LoginFailureHandler,
+                            # UserDetailsService, BCryptPasswordHasher
 ```
 
 ---
@@ -91,19 +135,42 @@ Na Fase 2 entra a tabela `refresh_token` (`token`, `usuario_id`, `expira_em`, `r
 
 ---
 
+## ▶️ Como rodar
+
+**Pré-requisitos:** Java 25 e MySQL rodando na porta `3307` com um banco chamado `auth`.
+
+```bash
+git clone https://github.com/thiagohenriquebdev/LoginAuth.git
+cd LoginAuth
+
+# Ajuste usuário e senha do MySQL em src/main/resources/application.properties
+
+./mvnw spring-boot:run        # Linux/Mac
+mvnw.cmd spring-boot:run      # Windows
+```
+
+A API sobe em `http://localhost:8080`. A tabela é criada automaticamente (`ddl-auto=update`).
+
+---
+
 ## 🗺️ Roadmap
 
 ### Fase 1 — Sessão
 
-- [x] Entidade `User` com `UserDetails`, persistida no MySQL
+- [x] Entidade `UserEntity` com `UserDetails`, persistida no MySQL
 - [x] Senha com BCrypt
 - [x] Login em JSON em `POST /auth/login`
 - [x] Grupos de acesso como autoridades e `@EnableMethodSecurity`
-- [ ] Cadastro de usuário — `POST /auth/register`
+- [x] Cadastro de usuário — `POST /home/usuarios`
+- [x] Busca de usuário por id — `GET /home/buscar/{id}`
+- [x] Domínio separado das entidades JPA, com casos de uso e mapper
+- [x] Bean Validation no cadastro
+- [x] `401` em JSON quando o login falha
+- [ ] Definir o grupo do usuário no cadastro (hoje todo usuário novo entra como `DEVELOPER`)
 - [ ] Logout — `POST /auth/logout` (invalida a sessão)
-- [ ] Respostas `401` (não logado) e `403` (sem permissão) padronizadas em JSON
+- [ ] Respostas em JSON para acesso sem login (`401`) e sem permissão (`403`)
 - [ ] "Lembrar de mim" com `rememberMe()` (cookie de longa duração)
-- [ ] Tratamento global de exceções e Bean Validation
+- [ ] Padronizar as respostas de erro em JSON (hoje o handler global devolve texto)
 - [ ] Testes com JUnit 5, Mockito e `spring-security-test`
 
 ### Fase 2 — JWT
