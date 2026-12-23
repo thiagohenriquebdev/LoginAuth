@@ -10,6 +10,6 @@ import com.loginAuth.infrastructure.entity.UserEntity;
 
 public interface UsuarioJpaRepository extends JpaRepository<UserEntity, UUID> {
 	
-	Optional<UserEntity>findByUsername(String username);
+	Optional<UserEntity>findByusername(String username);
 
 }

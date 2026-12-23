@@ -2,7 +2,6 @@ package com.loginAuth.infrastructure.mapper;
 
 import org.springframework.stereotype.Component;
 
-import com.loginAuth.domain.enums.Grupo;
 import com.loginAuth.domain.model.User;
 import com.loginAuth.domain.model.UserId;
 import com.loginAuth.infrastructure.entity.UserEntity;
@@ -17,7 +16,7 @@ public class UserMapper {
 		entity.setId(user.getId().id());
 		entity.setUsername(user.getUsername());
 		entity.setPassword(user.getPassword());
-		entity.setGrupo(Grupo.DEVELOPER);
+		entity.setGrupo(user.getRole());
 		
 		return entity;
 	}
@@ -26,7 +25,8 @@ public class UserMapper {
 		
 		return new User(new UserId(entity.getId()),
 				entity.getUsername(),
-				entity.getPassword());
+				entity.getPassword(),
+				entity.getGrupo());
 				
 				
 		

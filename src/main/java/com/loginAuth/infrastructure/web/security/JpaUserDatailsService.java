@@ -21,7 +21,7 @@ public class JpaUserDatailsService implements UserDetailsService{
 
 	@Override
 	public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-		return usuarioJpaRepository.findByUsername(username)
+		return usuarioJpaRepository.findByusername(username)
 				.orElseThrow(() -> new UsernameNotFoundException(username));
 	}
 

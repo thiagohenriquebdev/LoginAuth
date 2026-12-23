@@ -4,10 +4,11 @@ package com.loginAuth.application.usecases;
 
 import org.springframework.stereotype.Service;
 
-import com.loginAuth.application.dto.request.UserRequest;
+import com.loginAuth.application.dto.request.RegisterRequest;
 import com.loginAuth.application.dto.response.UserResponse;
 import com.loginAuth.application.exception.ApplicationException;
 import com.loginAuth.application.security.PasswordHasher;
+import com.loginAuth.domain.enums.UserRole;
 import com.loginAuth.domain.model.User;
 import com.loginAuth.domain.model.UserId;
 import com.loginAuth.domain.repository.UserRepository;
@@ -27,13 +28,16 @@ public class CadastrarUsuario {
 
 
 
-	public UserResponse cadastrar(UserRequest request) {
+	public UserResponse cadastrar(RegisterRequest request) {
 		
-		if (userRepository.findByNome(request.username()).isPresent()) {
+		if (userRepository.findByusername(request.username()).isPresent()) {
 			throw new ApplicationException("Nome Ja Cadastrado"); 
 		}
 		
-		User user = new User(new UserId(),request.username(),passwordHasher.encode(request.password()));
+		User user = new User(new UserId(),
+							request.username(),
+							passwordHasher.encode(request.password()),
+							UserRole.USER);
 		
 		 userRepository.salvar(user);
 		

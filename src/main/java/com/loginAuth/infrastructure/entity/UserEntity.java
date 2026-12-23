@@ -8,7 +8,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
-import com.loginAuth.domain.enums.Grupo;
+import com.loginAuth.domain.enums.UserRole;
 
 import jakarta.annotation.Nullable;
 import jakarta.persistence.Column;
@@ -32,16 +32,16 @@ public class UserEntity implements UserDetails {
 	private String password;
 	
 	@Enumerated(EnumType.STRING)
-	private Grupo grupo;
+	private UserRole userRole;
 	
 	public UserEntity() {
 	}
 
-	public UserEntity(UUID id, String username, String password, Grupo grupo) {
+	public UserEntity(UUID id, String username, String password, UserRole userRole) {
 		this.id = id;
 		this.username = username;
 		this.password = password;
-		this.grupo=grupo;
+		this.userRole=userRole;
 	}
 
 	public UUID getId() {
@@ -53,7 +53,7 @@ public class UserEntity implements UserDetails {
 	}
 
 	public String getUsername() {
-		return this.username;
+		return username;
 	}
 
 	public void setUsername(String username) {
@@ -68,18 +68,22 @@ public class UserEntity implements UserDetails {
 		this.password = password;
 	}
 
-	public Grupo getGrupo() {
-		return grupo;
+	public UserRole getGrupo() {
+		return userRole;
 	}
 
-	public void setGrupo(Grupo grupo) {
-		this.grupo = grupo;
+	public void setGrupo(UserRole userRole) {
+		this.userRole = userRole;
 	}
 
 	@Override
 	public Collection<? extends GrantedAuthority> getAuthorities() {
-
-		return List.of(new SimpleGrantedAuthority("ROLE_" + grupo.name()));
+		
+		if (this.userRole ==UserRole.ADMIN)
+			return List.of(new SimpleGrantedAuthority("ROLE_ADMIN") , new SimpleGrantedAuthority("ROLE_DEVELOPER"));
+		
+		
+		return List.of(new SimpleGrantedAuthority("ROLE_"+ userRole.name()));
 	}
 	
 	

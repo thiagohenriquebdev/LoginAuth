@@ -1,5 +1,6 @@
 package com.loginAuth.infrastructure.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Repository;
@@ -21,6 +22,15 @@ public class UserRepositoryEmpl implements UserRepository{
 		super();
 		this.usuarioJpaRepository = usuarioJpaRepository;
 		this.userMapper = userMapper;
+	}
+	
+	@Override
+	public List<User> findAll() {
+		return usuarioJpaRepository
+				.findAll()
+				.stream()
+				.map(userMapper::toDomain)
+				.toList();
 	}
 
 	
@@ -44,8 +54,8 @@ public class UserRepositoryEmpl implements UserRepository{
 	}
 	
 	@Override
-	public Optional<User> findByNome(String nome) {
-		return usuarioJpaRepository.findByUsername(nome).map(userMapper::toDomain);
+	public Optional<User> findByusername(String nome) {
+		return usuarioJpaRepository.findByusername(nome).map(userMapper::toDomain);
 				
 	}
 
