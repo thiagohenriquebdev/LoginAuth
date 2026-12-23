@@ -1,48 +1,44 @@
 # 🔐 LoginAuth — API de Autenticação
 
-API REST de **login e controle de acesso** com **Spring Boot e Spring Security**. Os usuários ficam no **MySQL**, a senha é verificada com **BCrypt** e cada rota é liberada de acordo com o **grupo** do usuário (`ADM` ou `DEVELOPER`).
+API REST de **login e controle de acesso** com **Spring Boot, Spring Security e JWT**. Os usuários ficam no **MySQL**, a senha é verificada com **BCrypt** e cada rota é liberada de acordo com o **perfil** do usuário (`ADMIN`, `DEVELOPER` ou `USER`).
 
-O projeto é construído em **duas fases**:
-
-1. **Fase 1 — Sessão (atual):** autenticação com sessão HTTP e cookie `JSESSIONID`. O objetivo é deixar todo o fluxo funcionando e testado: cadastro, login, logout e rotas por grupo.
-2. **Fase 2 — JWT:** com a base validada, trocar a sessão por **JWT (stateless)** com **refresh token em cookie** para manter o usuário conectado.
+A primeira versão usava sessão HTTP com cookie `JSESSIONID`. Com essa base funcionando, a API foi migrada para **JWT (stateless)**: o servidor não guarda sessão, e cada requisição leva o token no header `Authorization`.
 
 ![Java](https://img.shields.io/badge/Java_25-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot_4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
 ![Spring Security](https://img.shields.io/badge/Spring_Security-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white)
 ![Spring Data JPA](https://img.shields.io/badge/Spring_Data_JPA-6DB33F?style=for-the-badge&logo=spring&logoColor=white)
+![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
 ![Maven](https://img.shields.io/badge/Maven-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)
 
-> 🚧 **Em desenvolvimento — Fase 1 (sessão).** Acompanhe no [roadmap](#-roadmap).
+> 🚧 **Em desenvolvimento.** Acompanhe no [roadmap](#-roadmap).
 
 ---
 
 ## ✅ O que já funciona
 
-- **Login em JSON** em `POST /auth/login`, com um filtro próprio (`RestUsernamePasswordAuthenticationFilter`) que substitui o formulário padrão do Spring Security.
-- **Cadastro de usuário** em `POST /home/usuarios` (rota pública): impede `username` repetido, salva a senha com hash BCrypt e responde `201 Created` só com `id` e `nome`, sem devolver a senha.
-- **Busca de usuário por id** em `GET /home/buscar/{id}`.
-- **Bean Validation no cadastro:** `username` e `password` obrigatórios, e senha com no mínimo 6 caracteres.
-- **Erro de login em JSON:** usuário ou senha incorretos devolvem `401 Unauthorized` com uma mensagem única, sem revelar qual dos dois está errado.
+- **Login com JWT** em `POST /auth/login`: usuário e senha corretos devolvem um token assinado com HMAC256, válido por 12 horas.
+- **Filtro de autenticação** (`SecurityFilter`): lê o token do header, valida a assinatura e a validade e carrega o usuário com as suas permissões.
+- **API stateless** (`SessionCreationPolicy.STATELESS`), sem sessão no servidor.
+- **Cadastro de usuário** em `POST /auth/register` (rota pública): impede `username` repetido, salva a senha com hash BCrypt e responde `201 Created` sem devolver a senha.
+- **Perfis de acesso:** o enum `UserRole` (`ADMIN`, `DEVELOPER`, `USER`) vira a autoridade do usuário. Quem se cadastra entra sempre como `USER`, e o `ADMIN` também tem as permissões de `DEVELOPER`.
+- **Rotas protegidas:** só o login e o cadastro são públicos. O `@EnableMethodSecurity` permite restringir rotas por perfil com `@PreAuthorize`.
+- **Busca de usuário por id** em `GET /auth/buscar/{id}`.
+- **Bean Validation:** `username` e `password` obrigatórios, e senha com no mínimo 6 caracteres.
 - **Camadas inspiradas em DDD:** o `User` do domínio é separado da `UserEntity` (JPA), com casos de uso, mapper e interface de repositório no domínio.
-- **Usuários no MySQL:** a entidade `UserEntity` implementa `UserDetails`, e o `UserDetailsService` busca o usuário por `username` com Spring Data JPA.
-- **Senha com BCrypt:** o `AuthenticationManager` compara a senha enviada com o hash salvo no banco.
-- **Grupos de acesso:** o enum `Grupo` (`ADM`, `DEVELOPER`) vira a autoridade do usuário (`GrantedAuthority`).
-- **Rotas protegidas:** só o login e o cadastro são públicos. As outras exigem login, e o `@EnableMethodSecurity` permite restringir rotas por grupo com `@PreAuthorize`.
-- **Usuário inicial:** um `CommandLineRunner` cria um usuário de desenvolvimento quando o banco está vazio.
 
 ---
 
-## 🔄 Como funciona o login (Fase 1)
+## 🔄 Como funciona o login
 
 ```
 1. POST /auth/login  { "username": "...", "password": "..." }
-2. RestUsernamePasswordAuthenticationFilter lê o JSON
-3. AuthenticationManager → UserDetailsService busca o usuário no MySQL
-4. BCrypt compara a senha com o hash salvo
-5. Sucesso → 200 OK + cookie JSESSIONID (sessão no servidor)
-6. Próximas requisições enviam o cookie → o Spring reconhece o usuário logado
+2. AuthenticationManager → UserDetailsService busca o usuário no MySQL
+3. BCrypt compara a senha com o hash salvo
+4. Sucesso → TokenService gera o JWT → 200 OK { "token": "..." }
+5. Próximas requisições enviam  Authorization: Bearer <token>
+6. SecurityFilter valida o token e identifica o usuário
 ```
 
 ---
@@ -51,16 +47,16 @@ O projeto é construído em **duas fases**:
 
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
-| `POST` | `/auth/login` | Público | Login com `username` e `password` em JSON |
-| `POST` | `/home/usuarios` | Público | Cadastra um usuário (`201 Created`) |
-| `GET` | `/home/buscar/{id}` | Logado | Busca um usuário pelo id |
-| `GET` | `/home` | Logado | Mensagem de boas-vindas com o id do usuário |
-| `GET` | `/home/developer` | Grupo `DEVELOPER` | Rota de exemplo restrita por grupo |
+| `POST` | `/auth/login` | Público | Login em JSON, devolve o token JWT |
+| `POST` | `/auth/register` | Público | Cadastra um usuário (`201 Created`) |
+| `GET` | `/auth` | Logado | Mensagem de boas-vindas com o id do usuário |
+| `GET` | `/auth/buscar/{id}` | Logado | Busca um usuário pelo id |
+| `GET` | `/auth/developer` | `DEVELOPER` ou `ADMIN` | Rota de exemplo restrita por perfil |
 
 **Exemplo de cadastro:**
 
 ```json
-POST /home/usuarios
+POST /auth/register
 {
   "username": "maria",
   "password": "senha123"
@@ -72,7 +68,8 @@ Resposta → `201 Created`
 ```json
 {
   "id": "3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90",
-  "nome": "maria"
+  "nome": "maria",
+  "role": "USER"
 }
 ```
 
@@ -86,13 +83,19 @@ POST /auth/login
 }
 ```
 
-Com usuário ou senha incorretos → `401 Unauthorized`
+Resposta → `200 OK`
 
 ```json
 {
-  "status": 401,
-  "mensagem": "Usuario ou senha incorretos"
+  "token": "eyJhbGciOiJIUzI1NiIs..."
 }
+```
+
+**Exemplo de rota protegida:**
+
+```http
+GET /auth
+Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
 ```
 
 ---
@@ -103,12 +106,12 @@ Com usuário ou senha incorretos → `401 Unauthorized`
 src/main/java/com/loginAuth
 ├── domain                  # Regras e contratos, sem Spring e sem JPA
 │   ├── model               # User, UserId
-│   ├── enums               # Grupo (ADM, DEVELOPER)
+│   ├── enums               # UserRole (ADMIN, DEVELOPER, USER)
 │   ├── exception           # DomainException
 │   └── repository          # UserRepository (interface)
 ├── application             # Casos de uso
-│   ├── usecases            # CadastrarUsuario, BuscarPorId
-│   ├── dto                 # UserRequest, UserResponse
+│   ├── usecases            # CadastrarUsuario, BuscarPorId, ListarTodosUsuarios
+│   ├── dto                 # LoginRequest, RegisterRequest, LoginResponse, UserResponse
 │   ├── security            # PasswordHasher (interface)
 │   └── exception           # ApplicationException
 └── infrastructure          # Detalhes técnicos
@@ -119,7 +122,7 @@ src/main/java/com/loginAuth
     └── web
         ├── http            # UserResource
         ├── exception       # GlobalExceptionHandle
-        └── security        # SecurityConfig, filtro de login em JSON, LoginFailureHandler,
+        └── security        # SecurityConfig, SecurityFilter, TokenService,
                             # UserDetailsService, BCryptPasswordHasher
 ```
 
@@ -129,9 +132,9 @@ src/main/java/com/loginAuth
 
 | Tabela | Colunas | Observação |
 |---|---|---|
-| `usuario` | `id` (UUID, PK), `username` (único), `password` (hash BCrypt), `grupo` (`ADM`/`DEVELOPER`) | A senha nunca é salva em texto puro |
+| `usuario` | `id` (UUID, PK), `username` (único), `password` (hash BCrypt), `user_role` (`ADMIN`/`DEVELOPER`/`USER`) | A senha nunca é salva em texto puro |
 
-Na Fase 2 entra a tabela `refresh_token` (`token`, `usuario_id`, `expira_em`, `revogado`), com relação 1:N com `usuario`.
+Com o refresh token entra a tabela `refresh_token` (`token`, `usuario_id`, `expira_em`, `revogado`), com relação 1:N com `usuario`.
 
 ---
 
@@ -144,6 +147,7 @@ git clone https://github.com/thiagohenriquebdev/LoginAuth.git
 cd LoginAuth
 
 # Ajuste usuário e senha do MySQL em src/main/resources/application.properties
+# Defina a chave que assina o token na variável de ambiente JWT_SECRET
 
 ./mvnw spring-boot:run        # Linux/Mac
 mvnw.cmd spring-boot:run      # Windows
@@ -155,31 +159,20 @@ A API sobe em `http://localhost:8080`. A tabela é criada automaticamente (`ddl-
 
 ## 🗺️ Roadmap
 
-### Fase 1 — Sessão
-
-- [x] Entidade `UserEntity` com `UserDetails`, persistida no MySQL
-- [x] Senha com BCrypt
+- [x] Usuário no MySQL com `UserDetails` e senha com BCrypt
 - [x] Login em JSON em `POST /auth/login`
-- [x] Grupos de acesso como autoridades e `@EnableMethodSecurity`
-- [x] Cadastro de usuário — `POST /home/usuarios`
-- [x] Busca de usuário por id — `GET /home/buscar/{id}`
+- [x] Cadastro de usuário em `POST /auth/register`, sempre com o perfil `USER`
+- [x] Perfis de acesso e `@EnableMethodSecurity`
 - [x] Domínio separado das entidades JPA, com casos de uso e mapper
-- [x] Bean Validation no cadastro
-- [x] `401` em JSON quando o login falha
-- [ ] Definir o grupo do usuário no cadastro (hoje todo usuário novo entra como `DEVELOPER`)
-- [ ] Logout — `POST /auth/logout` (invalida a sessão)
-- [ ] Respostas em JSON para acesso sem login (`401`) e sem permissão (`403`)
-- [ ] "Lembrar de mim" com `rememberMe()` (cookie de longa duração)
+- [x] Geração e validação do **token JWT**
+- [x] API **stateless**
+- [ ] Respostas em JSON para `401` (login incorreto, sem token ou token inválido) e `403` (sem permissão)
+- [ ] `409 Conflict` para `username` repetido
 - [ ] Padronizar as respostas de erro em JSON (hoje o handler global devolve texto)
+- [ ] Rota de listagem de usuários só para `ADMIN`
 - [ ] Testes com JUnit 5, Mockito e `spring-security-test`
-
-### Fase 2 — JWT
-
-- [ ] Gerar o **access token JWT** no login (validade curta, ex.: 15 min)
-- [ ] Filtro que valida o token no header `Authorization: Bearer ...`
-- [ ] API **stateless** (`SessionCreationPolicy.STATELESS`)
-- [ ] **Refresh token em cookie** `HttpOnly`, `Secure`, `SameSite=Strict` (ex.: 7 dias) — `POST /auth/refresh`
-- [ ] Tabela `refresh_token` e logout com revogação do token
+- [ ] Token de vida curta com **refresh token em cookie** `HttpOnly`, `Secure`, `SameSite=Strict` em `POST /auth/refresh`
+- [ ] Logout com revogação do refresh token
 
 ---
 
