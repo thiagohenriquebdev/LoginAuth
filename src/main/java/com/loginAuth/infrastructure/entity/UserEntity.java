@@ -10,7 +10,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import com.loginAuth.domain.enums.UserRole;
 
-import jakarta.annotation.Nullable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -34,7 +33,7 @@ public class UserEntity implements UserDetails {
 	@Enumerated(EnumType.STRING)
 	private UserRole userRole;
 	
-	public UserEntity() {
+	protected UserEntity() {
 	}
 
 	public UserEntity(UUID id, String username, String password, UserRole userRole) {
@@ -48,32 +47,16 @@ public class UserEntity implements UserDetails {
 		return id;
 	}
 
-	public void setId(UUID id) {
-		this.id = id;
-	}
-
 	public String getUsername() {
 		return username;
 	}
 
-	public void setUsername(String username) {
-		this.username = username;
+	public String getPassword() {
+		return password;
 	}
 
-	public @Nullable String getPassword() {
-		return this.password;
-	}
-
-	public void setPassword(String password) {
-		this.password = password;
-	}
-
-	public UserRole getGrupo() {
+	public UserRole getUserRole() {
 		return userRole;
-	}
-
-	public void setGrupo(UserRole userRole) {
-		this.userRole = userRole;
 	}
 
 	@Override

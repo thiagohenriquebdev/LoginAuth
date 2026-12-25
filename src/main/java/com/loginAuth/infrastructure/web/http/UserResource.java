@@ -4,7 +4,6 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -44,6 +43,7 @@ public class UserResource {
 		this.tokenService = tokenService;
 	}
 
+
 	@PostMapping ("/login")
 	public ResponseEntity<LoginResponse> login (@RequestBody @Valid LoginRequest request) {
 		
@@ -69,15 +69,9 @@ public class UserResource {
 
 	@GetMapping
 	public String helloWord(@AuthenticationPrincipal UserEntity userEntity) {
-		return "Bem Vindo" + userEntity.getId();
+		return "Bem Vindo " + userEntity.getUsername();
 	}
-	
 
-	@GetMapping ("/developer")
-	@PreAuthorize("hasRole('DEVELOPER')")
-	public String developerEndpoints() {
-		return "Ola Developer";
-	}
 	
 	
 
