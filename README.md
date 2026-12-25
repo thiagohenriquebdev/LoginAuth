@@ -1,6 +1,6 @@
 # 🔐 LoginAuth — API de Autenticação
 
-API REST de **login e controle de acesso** com **Spring Boot, Spring Security e JWT**. Os usuários ficam no **MySQL**, a senha é verificada com **BCrypt** e cada rota é liberada de acordo com o **perfil** do usuário (`ADMIN`, `DEVELOPER` ou `USER`).
+API REST de **login e controle de acesso** com **Spring Boot, Spring Security e JWT**. Os usuários ficam no **MySQL**, a senha é verificada com **BCrypt** e cada usuário tem um **perfil** de acesso (`ADMIN`, `DEVELOPER` ou `USER`).
 
 A primeira versão usava sessão HTTP com cookie `JSESSIONID`. Com essa base funcionando, a API foi migrada para **JWT (stateless)**: o servidor não guarda sessão, e cada requisição leva o token no header `Authorization`.
 
@@ -19,14 +19,14 @@ A primeira versão usava sessão HTTP com cookie `JSESSIONID`. Com essa base fun
 ## ✅ O que já funciona
 
 - **Login com JWT** em `POST /auth/login`: usuário e senha corretos devolvem um token assinado com HMAC256, válido por 12 horas.
-- **Filtro de autenticação** (`SecurityFilter`): lê o token do header, valida a assinatura e a validade e carrega o usuário com as suas permissões.
+- **Filtro de autenticação** (`SecurityFilter`): lê o token do header `Authorization`, valida a assinatura e a validade e carrega o usuário com as suas permissões. Com token inválido ou vencido, a requisição segue sem usuário logado e a rota protegida é negada.
 - **API stateless** (`SessionCreationPolicy.STATELESS`), sem sessão no servidor.
 - **Cadastro de usuário** em `POST /auth/register` (rota pública): impede `username` repetido, salva a senha com hash BCrypt e responde `201 Created` sem devolver a senha.
 - **Perfis de acesso:** o enum `UserRole` (`ADMIN`, `DEVELOPER`, `USER`) vira a autoridade do usuário. Quem se cadastra entra sempre como `USER`, e o `ADMIN` também tem as permissões de `DEVELOPER`.
-- **Rotas protegidas:** só o login e o cadastro são públicos. O `@EnableMethodSecurity` permite restringir rotas por perfil com `@PreAuthorize`.
+- **Rotas protegidas:** só o login e o cadastro são públicos. As outras exigem um token válido.
 - **Busca de usuário por id** em `GET /auth/buscar/{id}`.
 - **Bean Validation:** `username` e `password` obrigatórios, e senha com no mínimo 6 caracteres.
-- **Camadas inspiradas em DDD:** o `User` do domínio é separado da `UserEntity` (JPA), com casos de uso, mapper e interface de repositório no domínio.
+- **Camadas inspiradas em DDD:** o `User` do domínio é separado da `UserEntity` (JPA), com casos de uso, mapper e interface de repositório no domínio. Nenhum dos dois tem setters públicos: o objeto é criado completo pelo construtor.
 
 ---
 
@@ -49,9 +49,8 @@ A primeira versão usava sessão HTTP com cookie `JSESSIONID`. Com essa base fun
 |---|---|---|---|
 | `POST` | `/auth/login` | Público | Login em JSON, devolve o token JWT |
 | `POST` | `/auth/register` | Público | Cadastra um usuário (`201 Created`) |
-| `GET` | `/auth` | Logado | Mensagem de boas-vindas com o id do usuário |
+| `GET` | `/auth` | Logado | Mensagem de boas-vindas com o nome do usuário |
 | `GET` | `/auth/buscar/{id}` | Logado | Busca um usuário pelo id |
-| `GET` | `/auth/developer` | `DEVELOPER` ou `ADMIN` | Rota de exemplo restrita por perfil |
 
 **Exemplo de cadastro:**
 
@@ -162,14 +161,15 @@ A API sobe em `http://localhost:8080`. A tabela é criada automaticamente (`ddl-
 - [x] Usuário no MySQL com `UserDetails` e senha com BCrypt
 - [x] Login em JSON em `POST /auth/login`
 - [x] Cadastro de usuário em `POST /auth/register`, sempre com o perfil `USER`
-- [x] Perfis de acesso e `@EnableMethodSecurity`
+- [x] Perfis de acesso como autoridades do Spring Security
 - [x] Domínio separado das entidades JPA, com casos de uso e mapper
 - [x] Geração e validação do **token JWT**
 - [x] API **stateless**
+- [x] Domínio e entidade sem setters públicos
 - [ ] Respostas em JSON para `401` (login incorreto, sem token ou token inválido) e `403` (sem permissão)
 - [ ] `409 Conflict` para `username` repetido
 - [ ] Padronizar as respostas de erro em JSON (hoje o handler global devolve texto)
-- [ ] Rota de listagem de usuários só para `ADMIN`
+- [ ] Rota de listagem de usuários só para `ADMIN`, com `@PreAuthorize`
 - [ ] Testes com JUnit 5, Mockito e `spring-security-test`
 - [ ] Token de vida curta com **refresh token em cookie** `HttpOnly`, `Secure`, `SameSite=Strict` em `POST /auth/refresh`
 - [ ] Logout com revogação do refresh token
